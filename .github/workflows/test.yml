@@ -1,0 +1,19 @@
+name: Backend CI
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build -d
+      - run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8000/health; then exit 0; fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+      - run: docker compose exec -T api python -m pytest tests/test_unit.py -q
+      - run: docker compose exec -T -e TEST_BASE_URL=http://localhost:8000 api python -m pytest tests/test_integration.py -v
+      - if: always()
+        run: docker compose down -v
